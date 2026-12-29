@@ -37,6 +37,10 @@ jobs:
       run: |
         uv sync --dev
 
+    - name: Check ruff and ty
+      run: |
+        uv check
+
     - name: Create reports directory
       run: mkdir -p reports/coverage
 
