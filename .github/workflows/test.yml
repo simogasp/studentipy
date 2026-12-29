@@ -39,6 +39,7 @@ jobs:
 
     - name: Check ruff and ty
       run: |
+        uv run ruff check
         uv check
 
     - name: Create reports directory
