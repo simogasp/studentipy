@@ -21,13 +21,15 @@ import tempfile
 from collections import namedtuple
 from collections.abc import Callable
 from functools import partial, reduce
-from typing import Any
+from typing import Any, Final
 
 logger = logging.getLogger(__name__)
 
-TOKEN_TYPES = {'delete': '!!', 'comment': '??', 'replace': '++', 'student': '::'}
+STUDENTIPY_VERSION : Final[str] = '1.0'
+
+TOKEN_TYPES : Final = {'delete': '!!', 'comment': '??', 'replace': '++', 'student': '::'}
 LangInfo = namedtuple('LangInfo', 'name, extensions, comment_symbol, tokens')
-SUPP_LANG = [
+SUPP_LANG  = [
     LangInfo('c/c++', ['.c', '.cpp', '.h', '.hpp', '.cc', '.cxx'], '//', {}),
     LangInfo('matlab', ['.m'], '%', {}),
     LangInfo('javascript', ['.js'], '//', {}),
@@ -345,7 +347,7 @@ def check_path(path : str, should_exist : bool) -> str:
 # arguments configuration
 parser = argparse.ArgumentParser()
 parser.set_defaults(func=studentify_main)
-parser.add_argument('-v', '--version', action='version', version='2.0')
+parser.add_argument('-v', '--version', action='version', version=STUDENTIPY_VERSION)
 parser.add_argument('input', type=partial(check_path, should_exist=True), nargs='+',
                     help='file or folder to studentify')
 parser.add_argument('-o', '--output',
