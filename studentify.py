@@ -13,6 +13,7 @@
 # useful imports
 
 import argparse
+import logging
 import os
 import shutil
 import sys
@@ -21,6 +22,8 @@ from collections import namedtuple
 from collections.abc import Callable
 from functools import partial, reduce
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 TOKEN_TYPES = {'delete': '!!', 'comment': '??', 'replace': '++', 'student': '::'}
 LangInfo = namedtuple('LangInfo', 'name, extensions, comment_symbol, tokens')
@@ -73,17 +76,15 @@ def studentify_main(arguments):
     if out_path is None:
         if not flags['noBackup']:
             backup_path = os.path.abspath("studentify_backup")
-            if flags['debug']:
-                print(f"backing up files in: {backup_path}")
+            logger.debug(f"backing up files in: {backup_path}")
             os.makedirs(backup_path)
             for i in in_paths:
                 if os.path.isfile(i):
                     shutil.copy(i, backup_path)
                 else:
                     shutil.copytree(i, os.path.join(backup_path, os.path.basename(i)))
-            if flags['debug']:
-                print("backup done.")
-            print("if you do not want backup, use the --noBackup flags")
+            logger.debug("backup done.")
+            logger.info("Backup created. Use --noBackup to skip it.")
         for i in in_paths:
             is_file = os.path.isfile(i)
             studentify_one(i, i, is_file, flags)
@@ -92,8 +93,7 @@ def studentify_main(arguments):
             try:
                 check_path(out_path, False)
             except argparse.ArgumentTypeError as inst:
-                print(inst)
-                print("Consider using --force option if you want to overwrite the file")
+                logger.error(f"{inst}. Use --force to overwrite the file.")
                 sys.exit(1)
         is_file = os.path.isfile(out_path) if os.path.exists(out_path) else os.path.isfile(in_paths[0])
         studentify_one(in_paths[0], out_path, is_file, flags)
@@ -102,8 +102,7 @@ def studentify_main(arguments):
             try:
                 check_path(out_path, False)
             except argparse.ArgumentTypeError as inst:
-                print(inst)
-                print("Consider using --force option if you want to overwrite the directory")
+                logger.error(f"{inst}. Use --force to overwrite the directory.")
                 sys.exit(1)
         studentify_multiple(in_paths, out_path, flags)
 
@@ -117,8 +116,7 @@ def studentify_one(input_path : str, output_path : str, output_is_file : bool, f
     if input_path == output_path:
         if os.path.isfile(input_path):
             assert output_is_file, f"{output_path} is actually an existing file"
-            if flags['debug']:
-                print(f"{input_path} -> {input_path}")
+            logger.debug(f"{input_path} -> {input_path}")
             process_file(input_path, flags)
         if os.path.isdir(input_path):
             assert not output_is_file, f"{output_path} is actually an existing directory"
@@ -132,8 +130,7 @@ def studentify_one(input_path : str, output_path : str, output_is_file : bool, f
             if not os.path.exists(output_dir):
                 os.makedirs(output_dir)
             shutil.copy(input_path, output_path)
-            if flags['debug']:
-                print(f"{input_path} -> {output_path}")
+            logger.debug(f"{input_path} -> {output_path}")
             process_file(output_path, flags)
         else:
             output_file = os.path.join(output_path, os.path.basename(input_path))
@@ -168,8 +165,7 @@ def process_file(file_path : str, flags : dict):
     _, ext = os.path.splitext(file_path)
     file_lang = [lang for lang in SUPP_LANG if ext in lang.extensions]
     if not file_lang:
-        if flags['debug']:
-            print(f"No supported language found for file {file_path}")
+        logger.debug(f"No supported language found for file {file_path}")
     else:
         lang = file_lang[0]
         # open a temporary file
@@ -357,8 +353,12 @@ parser.add_argument('-o', '--output',
                          'folder)')
 parser.add_argument('-f', '--force', action='store_true',
                     help='allow overwriting output file or folder')
-parser.add_argument('-d', '--debug', action='store_true',
-                    help='activate debug mode')
+verbosity = parser.add_mutually_exclusive_group()
+verbosity.add_argument('-d', '--debug', action='store_const', dest='log_level', const=logging.DEBUG,
+                       help='show backup and file processing details')
+verbosity.add_argument('-q', '--quiet', action='store_const', dest='log_level', const=logging.WARNING,
+                       help='show only warnings and errors')
+parser.set_defaults(log_level=logging.INFO)
 parser.add_argument('--noBlankLine', action='store_true',
                     help='remove lines instead of keeping empty lines')
 parser.add_argument('--noBackup', action='store_true',
@@ -368,6 +368,5 @@ parser.add_argument('--clean', action='store_true',
 
 if __name__ == '__main__':
     args = parser.parse_args()
+    logging.basicConfig(level=args.log_level, format='%(message)s')
     args.func(args)
-    # flags = {k:v for k,v in args.__dict__.items() if k not in ['func','input','output']}
-    # print(flags)

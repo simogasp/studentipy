@@ -19,8 +19,13 @@ The script has been developed and tested using Python 3.
 ## Usage
 
 ```shell
-studentify.py input [input ...] [-o OUTPUT]
+studentify.py input [input ...] [-o OUTPUT] [-d | -q]
 ```
+
+Diagnostics go to standard error. By default the script reports when it
+creates a backup. Use `-d` / `--debug` to see individual file operations,
+or `-q` / `--quiet` to show only warnings and errors. Both options leave
+backup and overwrite behavior unchanged.
 
 The script will remove/comment/replace any line from the original input files
 that ends with a particular comment tag.

@@ -33,7 +33,10 @@ def run_studentify(
     studentify_script: Path,
     input_file: Path,
     output_file: Path | None = None,
-    extra_args: list[str] | None = None
+    extra_args: list[str] | None = None,
+    *,
+    backup: bool = False,
+    check: bool = True,
 ) -> subprocess.CompletedProcess:
     """Run the studentify script with given arguments.
     
@@ -42,7 +45,9 @@ def run_studentify(
         input_file: Input file to process
         output_file: Optional output file (if None, modifies in place)
         extra_args: Additional command-line arguments (e.g., ['--clean'])
-    
+        backup: Allow backups in the input file's directory.
+        check: Raise on a nonzero exit code.
+
     Returns:
         CompletedProcess object with the result
     """
@@ -52,7 +57,8 @@ def run_studentify(
         cmd.extend(["-o", str(output_file)])
 
     cmd.append(str(input_file))
-    cmd.append("--noBackup")
+    if not backup:
+        cmd.append("--noBackup")
 
     if extra_args:
         cmd.extend(extra_args)
@@ -61,7 +67,8 @@ def run_studentify(
         cmd,
         capture_output=True,
         text=True,
-        check=True,
+        check=check,
+        cwd=input_file.parent if backup else None,
         shell=False,  # nosec B404
     )
 
@@ -166,3 +173,33 @@ def test_studentify_in_place(tmp_path, studentify_script, fixtures_dir):
     result = run_studentify(studentify_script, test_file)
     assert_studentify_output(result, test_file, expected_file,
                             "In-place modification doesn't match expected output")
+
+
+@pytest.mark.parametrize("options", [[], ["--debug"], ["--quiet"]])
+def test_backup_logging(tmp_path, studentify_script, options):
+    """Verbosity controls diagnostics without changing backup behavior."""
+    source = tmp_path / "example.py"
+    original = "answer = 42  #!!\n"
+    source.write_text(original, encoding="utf-8")
+    result = run_studentify(studentify_script, source, extra_args=options, backup=True)
+    assert result.stdout == ""
+    if "--quiet" in options:
+        assert result.stderr == ""
+    else:
+        assert "--noBackup" in result.stderr
+    assert (" -> " in result.stderr) == ("--debug" in options)
+    assert (tmp_path / "studentify_backup" / source.name).read_text(encoding="utf-8") == original
+    assert "answer" not in source.read_text(encoding="utf-8")
+
+
+def test_quiet_keeps_overwrite_errors(tmp_path, studentify_script):
+    """Quiet mode still reports an existing output and refuses to overwrite it."""
+    source = tmp_path / "example.py"
+    source.touch()
+    output = tmp_path / "result.py"
+    output.write_text("keep me", encoding="utf-8")
+    result = run_studentify(studentify_script, source, output, ["-q"], check=False)
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert "--force" in result.stderr
+    assert output.read_text(encoding="utf-8") == "keep me"
